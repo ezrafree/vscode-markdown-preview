@@ -1,5 +1,5 @@
 <!-- markdownlint-disable no-inline-html MD045 -->
-# VS Code Markdown Styles
+# VS Code Markdown Preview
 
 <p>
   <a href="https://marketplace.visualstudio.com/items?itemName=ezrafree.markdown-preview">
