@@ -6,6 +6,20 @@ const script = readFileSync(new URL('../../preview.js', import.meta.url), 'utf8'
 const TEXT_WIDTH_HEIGHTS = [500, 100, 100, 100, 100, 100];
 const FULL_WIDTH_HEIGHTS = [300, 100, 100, 100, 100, 100];
 
+class IdleObserver {
+  observe() {}
+}
+
+function createRootElement(width = 1280) {
+  const properties = {};
+  return {
+    dataset: {},
+    properties,
+    style: { setProperty: (name, value) => (properties[name] = value) },
+    getBoundingClientRect: () => ({ width }),
+  };
+}
+
 function createSessionStorage() {
   const items = new Map();
   return {
@@ -34,15 +48,16 @@ function openPreview({ sessionStorage, source, fullWidth = false, scrollY = 0 })
     scrollY,
     location: { search: '?id=preview' },
     document: {
+      documentElement: createRootElement(),
       body: { clientHeight: pageHeight },
       addEventListener() {},
       getElementById: () => ({ dataset: { settings: JSON.stringify({ source }) } }),
       querySelector: () => (fullWidth ? {} : null),
       querySelectorAll: (selector) => (selector.includes('table:not') ? [] : blocks),
     },
-    MutationObserver: class {
-      observe() {}
-    },
+    getComputedStyle: () => ({ direction: 'ltr', paddingLeft: '0px', paddingRight: '0px' }),
+    ResizeObserver: IdleObserver,
+    MutationObserver: IdleObserver,
     URLSearchParams,
     addEventListener,
     setTimeout() {},
@@ -98,5 +113,69 @@ suite('preview scroll position', () => {
     refreshed.page.scrollTo(0, 0);
     refreshed.showDocument('file:///b.md');
     assert.strictEqual(refreshed.page.scrollY, 0);
+  });
+});
+
+suite('full-width table layout', () => {
+  function openStyledPreview({ bodyDirection = 'ltr', contentDirection = bodyDirection, fullWidth = true }) {
+    const listeners = new Map();
+    const root = createRootElement();
+    const body = { direction: bodyDirection };
+    const content = { direction: contentDirection };
+    const page = {
+      sessionStorage: createSessionStorage(),
+      location: { search: '' },
+      document: {
+        documentElement: root,
+        body,
+        addEventListener() {},
+        getElementById: () => null,
+        querySelector: (selector) => {
+          if (selector === '.markdown-body') return content;
+          return fullWidth ? {} : null;
+        },
+        querySelectorAll: () => [],
+      },
+      getComputedStyle: ({ direction }) => ({ direction, paddingLeft: '26px', paddingRight: '26px' }),
+      MutationObserver: IdleObserver,
+      ResizeObserver: IdleObserver,
+      URLSearchParams,
+      addEventListener: (type, listener) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+    };
+    page.window = page;
+    vm.runInNewContext(script, page);
+
+    return {
+      root,
+      body,
+      content,
+      updateContent: () => listeners.get('vscode.markdown.updateContent').forEach((listener) => listener()),
+    };
+  }
+
+  test('directions set with CSS are exposed to the stylesheet', () => {
+    const page = openStyledPreview({ bodyDirection: 'rtl' });
+    assert.deepStrictEqual(page.root.dataset, { pageDirection: 'rtl', contentDirection: 'rtl' });
+
+    const content = openStyledPreview({ contentDirection: 'rtl' });
+    assert.deepStrictEqual(content.root.dataset, { pageDirection: 'ltr', contentDirection: 'rtl' });
+  });
+
+  test('a content update picks up a changed direction', () => {
+    const preview = openStyledPreview({});
+    preview.body.direction = 'rtl';
+    preview.content.direction = 'rtl';
+    preview.updateContent();
+    assert.deepStrictEqual(preview.root.dataset, { pageDirection: 'rtl', contentDirection: 'rtl' });
+  });
+
+  test('the pane width excludes the page padding', () => {
+    assert.strictEqual(openStyledPreview({}).root.properties['--pane-width'], '1228px');
+  });
+
+  test('text-width previews are left alone', () => {
+    const { root } = openStyledPreview({ bodyDirection: 'rtl', fullWidth: false });
+    assert.deepStrictEqual(root.dataset, {});
+    assert.deepStrictEqual(root.properties, {});
   });
 });

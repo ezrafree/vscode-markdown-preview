@@ -28,30 +28,20 @@
   vertical-align: top;
 }
 
-/* full-width tables: extension.js renders .full-width-tables while the toggle is on */
-
-/* Makes 100cqw the pane width inside the page padding, without the scrollbar that 100vw includes. */
-html:has(.full-width-tables) {
-  container-type: inline-size;
-  direction: ltr;
-}
-
-/* A container does not take its scroll direction from the body, as the page otherwise does. */
-html:has(.full-width-tables):has(> body:dir(rtl)) {
-  direction: rtl;
-}
+/* full-width tables: extension.js renders .full-width-tables while the toggle is on,
+   and preview.js sets --pane-width, --content-size and the direction attributes */
 
 /* --table-left is where a wide table starts, measured from the left of the text column.
    100% is the table's own width, because only translations use it. */
 .markdown-body:has(.full-width-tables) {
-  --text-width: calc(clamp(var(--preview-min-width), 100cqw, var(--preview-max-width)) - 2 * var(--preview-side-padding));
-  --table-max-shift: round(down, max(0px, 100cqw - 2 * var(--preview-side-padding) - var(--text-width)) / 2, 1px);
+  --text-width: calc(clamp(var(--preview-min-width), var(--pane-width, 100vw), var(--preview-max-width)) - 2 * var(--preview-side-padding));
+  --table-max-shift: round(down, max(0px, var(--pane-width, 100vw) - 2 * var(--preview-side-padding) - var(--text-width)) / 2, 1px);
   --table-max-width: calc(var(--text-width) + 2 * var(--table-max-shift));
   --table-left: max(-1 * var(--table-max-shift), (var(--text-width) - 100%) / 2);
 }
 
 /* Right-to-left pages only scroll to the left, so tables must not pass the right padding. */
-.vscode-body:dir(rtl) .markdown-body:has(.full-width-tables) {
+html[data-page-direction="rtl"] .markdown-body:has(.full-width-tables) {
   --table-left: min(var(--text-width) + var(--table-max-shift) - 100%, (var(--text-width) - 100%) / 2);
 }
 
@@ -62,7 +52,7 @@ html:has(.full-width-tables):has(> body:dir(rtl)) {
 }
 
 /* Right-anchored tables start out with their right side on the text column's right side. */
-.markdown-body:has(.full-width-tables):dir(rtl) > table:not(.frontmatter, [align="left" i]),
+html[data-content-direction="rtl"] .markdown-body:has(.full-width-tables) > table:not(.frontmatter, [align="left" i]),
 .markdown-body:has(.full-width-tables) > table[align="right" i]:not(.frontmatter) {
   translate: round(to-zero, max(0px, var(--table-left) + 100% - var(--text-width)), 1px);
 }

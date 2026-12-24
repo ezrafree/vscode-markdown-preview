@@ -18,11 +18,26 @@
   });
 })();
 
-// Percentage column widths inflate a table's max-content size, so styles.css takes the size
-// that the content needs from --content-size for tables that have them.
+// Measures what styles.css needs to lay out full-width tables but cannot find out by itself.
 (function () {
   const FULL_WIDTH_TABLES = ".markdown-body:has(.full-width-tables) > table:not(.frontmatter)";
   const UNCONSTRAINED_WIDTH = 100000;
+
+  // The width inside the page padding, without the scrollbar that 100vw includes. Making the root a
+  // CSS container would also give this, but then pages no longer scroll in the body's direction.
+  function updatePaneWidth() {
+    const root = document.documentElement;
+    const { paddingLeft, paddingRight } = getComputedStyle(root);
+    const paneWidth = root.getBoundingClientRect().width - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    root.style.setProperty("--pane-width", `${paneWidth}px`);
+  }
+
+  // CSS selectors only see dir attributes, not directions that preview styles set.
+  function updateDirections() {
+    const { dataset } = document.documentElement;
+    dataset.pageDirection = getComputedStyle(document.body).direction;
+    dataset.contentDirection = getComputedStyle(document.querySelector(".markdown-body")).direction;
+  }
 
   function hasPercentageWidth(element) {
     return element.computedStyleMap().get("width").toString().includes("%");
@@ -78,6 +93,8 @@
     return wideEnough;
   }
 
+  // Percentage column widths inflate a table's max-content size, so tables that have them get the
+  // size that their content needs.
   function updateContentSizes() {
     for (const table of document.querySelectorAll(FULL_WIDTH_TABLES)) {
       const percentageElements = [...table.querySelectorAll("th, td, col, colgroup")].filter(hasPercentageWidth);
@@ -87,10 +104,23 @@
     }
   }
 
-  updateContentSizes();
-  new MutationObserver(updateContentSizes).observe(document.body, { childList: true });
-  window.addEventListener("vscode.markdown.updateContent", updateContentSizes);
-  document.addEventListener("load", updateContentSizes, true);
+  function updatePageProperties() {
+    if (!document.querySelector(".full-width-tables")) return;
+    updatePaneWidth();
+    updateDirections();
+  }
+
+  function updateLayout() {
+    updatePageProperties();
+    updateContentSizes();
+  }
+
+  updateLayout();
+  new MutationObserver(updateLayout).observe(document.body, { childList: true });
+  new ResizeObserver(updatePageProperties).observe(document.documentElement);
+  window.addEventListener("resize", updatePageProperties);
+  window.addEventListener("vscode.markdown.updateContent", updateLayout);
+  document.addEventListener("load", updateLayout, true);
 })();
 
 // Switching the table width reloads the preview, and VS Code then restores the scroll position as
