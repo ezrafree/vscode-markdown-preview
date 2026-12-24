@@ -3,6 +3,12 @@ import * as vscode from "vscode";
 const TASK_PREFIX = /^\[([ xX])\][ \t]/;
 const TASK_LINE = /^([ \t>*+\-\d.)]*)\[([ xX])\]/;
 
+// VS Code prefixes the view type of webview tabs, e.g. "mainThreadWebview-markdown.preview".
+const PREVIEW_WEBVIEW = /(^|-)markdown\.preview$/;
+const PREVIEW_CUSTOM_EDITOR = "vscode.markdown.preview.editor";
+const TOGGLE_TABLE_WIDTH = "markdown-preview.toggleTableWidth";
+const FULL_WIDTH_MARKER = '<div class="full-width-tables" hidden></div>';
+
 function encodeTarget(target) {
   return Buffer.from(JSON.stringify(target)).toString("base64url");
 }
@@ -96,9 +102,53 @@ async function toggleTask(uri) {
   await vscode.workspace.applyEdit(edit);
 }
 
+function isPreviewTab(tab) {
+  const input = tab?.input;
+  if (input instanceof vscode.TabInputWebview) return PREVIEW_WEBVIEW.test(input.viewType);
+  return input instanceof vscode.TabInputCustom && input.viewType === PREVIEW_CUSTOM_EDITOR;
+}
+
+function registerTableWidthToggle(context) {
+  const { tabGroups } = vscode.window;
+  const button = vscode.window.createStatusBarItem("tableWidth", vscode.StatusBarAlignment.Right, 100);
+  button.name = "Markdown Table Width";
+  button.command = TOGGLE_TABLE_WIDTH;
+  let fullWidth = false;
+
+  const updateLabel = () => {
+    button.text = fullWidth ? "Tables: Full width" : "Tables: Text width";
+    button.tooltip = fullWidth
+      ? "Keep Markdown preview tables within the text width"
+      : "Let wide Markdown preview tables use the full width";
+  };
+
+  const updateVisibility = () => {
+    if (tabGroups.all.some((group) => isPreviewTab(group.activeTab))) button.show();
+    else button.hide();
+  };
+
+  const toggle = async () => {
+    fullWidth = !fullWidth;
+    updateLabel();
+    await vscode.commands.executeCommand("markdown.preview.refresh");
+  };
+
+  updateLabel();
+  updateVisibility();
+  context.subscriptions.push(
+    button,
+    vscode.commands.registerCommand(TOGGLE_TABLE_WIDTH, toggle),
+    tabGroups.onDidChangeTabs(updateVisibility),
+    tabGroups.onDidChangeTabGroups(updateVisibility),
+  );
+
+  return () => fullWidth;
+}
+
 function activate(context) {
   const toggleBase = `${vscode.env.uriScheme}://${context.extension.id}/toggle`;
   context.subscriptions.push(vscode.window.registerUriHandler({ handleUri: toggleTask }));
+  const isFullWidth = registerTableWidthToggle(context);
 
   return {
     extendMarkdownIt(md) {
@@ -124,6 +174,13 @@ function activate(context) {
       md.core.ruler.after("inline", "task_list_checkboxes", addTaskCheckboxes);
       md.renderer.rules.task_list_checkbox = (tokens, idx, _options, env) =>
         renderCheckbox(tokens[idx], env, toggleBase, md.utils.escapeHtml);
+
+      // Appended last so the preview's DOM diff keeps the existing elements in place.
+      const defaultRender = md.renderer.render;
+      md.renderer.render = function (...args) {
+        const html = defaultRender.apply(this, args);
+        return isFullWidth() ? html + FULL_WIDTH_MARKER : html;
+      };
 
       return md;
     },

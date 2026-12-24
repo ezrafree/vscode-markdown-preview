@@ -98,9 +98,8 @@ suite('task toggling', () => {
   });
 
   test('registers a URI handler', () => {
-    const context = createContext();
-    activate(context);
-    assert.strictEqual(context.subscriptions.length, 1);
+    window.uriHandler = undefined;
+    activate(createContext());
     assert.strictEqual(typeof window.uriHandler.handleUri, 'function');
   });
 
