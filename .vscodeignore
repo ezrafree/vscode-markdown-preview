@@ -11,3 +11,8 @@ vsc-extension-quickstart.md
 **/.eslintrc.json
 eslint.config.js
 images/
+
+specs/
+queues/
+docs/
+references/
