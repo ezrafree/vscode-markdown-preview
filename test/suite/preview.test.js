@@ -62,6 +62,10 @@ function openPreview({ sessionStorage, source, fullWidth = false, scrollY = 0 })
       page.scrollTo(0, y);
       dispatch('scroll');
     },
+    showDocument(newSource) {
+      dispatch('message', { data: { type: 'updateContent', source: newSource } });
+      dispatch('vscode.markdown.updateContent');
+    },
   };
 }
 
@@ -74,5 +78,25 @@ suite('preview scroll position', () => {
 
     const refreshed = openPreview({ sessionStorage, source: 'file:///a.md', fullWidth: true, scrollY: 750 });
     assert.strictEqual(refreshed.page.scrollY, 550);
+  });
+
+  test('a refresh keeps the position in a document that replaced the first one', () => {
+    const sessionStorage = createSessionStorage();
+    const preview = openPreview({ sessionStorage, source: 'file:///a.md' });
+    preview.showDocument('file:///b.md');
+    preview.scrollByUser(750);
+
+    const refreshed = openPreview({ sessionStorage, source: 'file:///b.md', fullWidth: true, scrollY: 750 });
+    assert.strictEqual(refreshed.page.scrollY, 550);
+  });
+
+  test('a replacement document does not take the position of the previous one', () => {
+    const sessionStorage = createSessionStorage();
+    openPreview({ sessionStorage, source: 'file:///a.md' }).scrollByUser(750);
+
+    const refreshed = openPreview({ sessionStorage, source: 'file:///a.md', fullWidth: true, scrollY: 750 });
+    refreshed.page.scrollTo(0, 0);
+    refreshed.showDocument('file:///b.md');
+    assert.strictEqual(refreshed.page.scrollY, 0);
   });
 });

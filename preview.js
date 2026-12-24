@@ -100,13 +100,13 @@
   const SETTLE_MILLISECONDS = 200;
 
   const settings = document.getElementById("vscode-markdown-preview-data")?.dataset.settings;
-  const source = settings ? JSON.parse(settings).source : "";
+  let source = settings ? JSON.parse(settings).source : "";
   const previewKey = `markdown-preview.scroll.preview:${new URLSearchParams(location.search).get("id")}`;
-  const documentKey = `markdown-preview.scroll.document:${source}`;
+  const getDocumentKey = () => `markdown-preview.scroll.document:${source}`;
   const lastInPreview = JSON.parse(sessionStorage.getItem(previewKey));
   const isReload = lastInPreview?.source === source;
   // A preview tab gets a new id each time it is shown again, so it can only be found by document.
-  const previous = isReload ? lastInPreview : JSON.parse(sessionStorage.getItem(documentKey));
+  const previous = isReload ? lastInPreview : JSON.parse(sessionStorage.getItem(getDocumentKey()));
 
   let isSettling = true;
   let isRestoring = isReload;
@@ -142,7 +142,7 @@
       pageFraction: scrollY / document.body.clientHeight,
     });
     sessionStorage.setItem(previewKey, position);
-    sessionStorage.setItem(documentKey, position);
+    sessionStorage.setItem(getDocumentKey(), position);
   }
 
   function restorePosition() {
@@ -164,6 +164,13 @@
     else savePosition();
   }
 
+  // VS Code can show another document without reloading the page, and only this message names it.
+  function trackDocument({ data }) {
+    if (data?.type !== "updateContent" || data.source === source) return;
+    source = data.source;
+    isSettling = false;
+  }
+
   function finishSettling() {
     if (!isSettling) return;
     isSettling = false;
@@ -173,6 +180,8 @@
   for (const input of ["wheel", "pointerdown", "keydown"]) {
     window.addEventListener(input, finishSettling, { capture: true, passive: true });
   }
+  // Capturing runs this before VS Code's own listener, which replaces the content.
+  window.addEventListener("message", trackDocument, { capture: true });
   window.addEventListener("scroll", handleLayoutChange);
   window.addEventListener("resize", handleLayoutChange);
   window.addEventListener("vscode.markdown.updateContent", handleLayoutChange);
