@@ -21,6 +21,24 @@
 	"type": "module",
 	"main": "./extension.js",
 	"contributes": {
+		"configuration": {
+			"title": "Markdown Preview",
+			"properties": {
+				"markdown-preview.defaultTableWidth": {
+					"type": "string",
+					"enum": [
+						"text",
+						"full"
+					],
+					"enumDescriptions": [
+						"Keep tables within the text width.",
+						"Let wide tables use the full width of the preview."
+					],
+					"default": "text",
+					"description": "The width Markdown preview tables start with in each window. The status bar button switches it until the window closes or reloads."
+				}
+			}
+		},
 		"markdown.markdownItPlugins": true,
 		"markdown.previewScripts": [
 			"./preview.js"

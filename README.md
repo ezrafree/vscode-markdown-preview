@@ -23,6 +23,10 @@ This VS Code extension adjusts the styles of the markdown preview.
 - Sets a max-width for easier reading.
 - Renders task list checkboxes (`- [ ]` and `- [x]`). Clicking one updates the markdown file in the editor (the file is not saved).
 
+## Settings
+
+- `markdown-preview.defaultTableWidth`: The width tables start with in each window, either `text` (default) or `full`. The status bar button switches the width until the window closes or reloads, and does not change this setting.
+
 ## Checkboxes
 
 The first time you click a checkbox, VS Code asks whether to allow this extension to open a URI. Check "Do not ask me again for this extension" to skip the prompt from then on.

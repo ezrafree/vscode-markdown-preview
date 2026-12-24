@@ -7,6 +7,8 @@ const TASK_LINE = /^([ \t>*+\-\d.)]*)\[([ xX])\]/;
 const PREVIEW_WEBVIEW = /(^|-)markdown\.preview$/;
 const PREVIEW_CUSTOM_EDITOR = "vscode.markdown.preview.editor";
 const TOGGLE_TABLE_WIDTH = "markdown-preview.toggleTableWidth";
+const CONFIGURATION_SECTION = "markdown-preview";
+const DEFAULT_TABLE_WIDTH = "defaultTableWidth";
 const FULL_WIDTH_MARKER = '<div class="full-width-tables" hidden></div>';
 
 function encodeTarget(target) {
@@ -108,12 +110,16 @@ function isPreviewTab(tab) {
   return input instanceof vscode.TabInputCustom && input.viewType === PREVIEW_CUSTOM_EDITOR;
 }
 
+function isFullWidthByDefault() {
+  return vscode.workspace.getConfiguration(CONFIGURATION_SECTION).get(DEFAULT_TABLE_WIDTH) === "full";
+}
+
 function registerTableWidthToggle(context) {
   const { tabGroups } = vscode.window;
   const button = vscode.window.createStatusBarItem("tableWidth", vscode.StatusBarAlignment.Right, 100);
   button.name = "Markdown Table Width";
   button.command = TOGGLE_TABLE_WIDTH;
-  let fullWidth = false;
+  let fullWidth = isFullWidthByDefault();
 
   const updateLabel = () => {
     button.text = fullWidth ? "Tables: Full width" : "Tables: Text width";
@@ -127,17 +133,23 @@ function registerTableWidthToggle(context) {
     else button.hide();
   };
 
-  const toggle = async () => {
-    fullWidth = !fullWidth;
+  const setFullWidth = async (value) => {
+    fullWidth = value;
     updateLabel();
     await vscode.commands.executeCommand("markdown.preview.refresh");
+  };
+
+  const applyChangedDefault = async (event) => {
+    if (!event.affectsConfiguration(`${CONFIGURATION_SECTION}.${DEFAULT_TABLE_WIDTH}`)) return;
+    await setFullWidth(isFullWidthByDefault());
   };
 
   updateLabel();
   updateVisibility();
   context.subscriptions.push(
     button,
-    vscode.commands.registerCommand(TOGGLE_TABLE_WIDTH, toggle),
+    vscode.commands.registerCommand(TOGGLE_TABLE_WIDTH, () => setFullWidth(!fullWidth)),
+    vscode.workspace.onDidChangeConfiguration(applyChangedDefault),
     tabGroups.onDidChangeTabs(updateVisibility),
     tabGroups.onDidChangeTabGroups(updateVisibility),
   );

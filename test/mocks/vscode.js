@@ -27,9 +27,10 @@ function createEvent() {
     listeners.add(listener);
     return { dispose: () => listeners.delete(listener) };
   };
-  event.fire = () => {
-    for (const listener of [...listeners]) listener();
+  event.fire = (value) => {
+    for (const listener of [...listeners]) listener(value);
   };
+  event.reset = () => listeners.clear();
   return event;
 }
 
@@ -82,6 +83,9 @@ export const window = {
 export const workspace = {
   textDocuments: [],
   appliedEdits: [],
+  settings: {},
+  onDidChangeConfiguration: createEvent(),
+  getConfiguration: (section) => ({ get: (key) => workspace.settings[`${section}.${key}`] }),
   async applyEdit(edit) {
     workspace.appliedEdits.push(edit);
     return true;

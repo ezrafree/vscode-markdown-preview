@@ -1,4 +1,5 @@
 import assert from 'assert';
+import { readFileSync } from 'node:fs';
 import markdownit from 'markdown-it';
 import {
   commands,
@@ -7,9 +8,11 @@ import {
   TabInputText,
   TabInputWebview,
   window,
+  workspace,
 } from 'vscode';
 import { activate } from '../../extension.js';
 
+const DEFAULT_WIDTH_SETTING = 'markdown-preview.defaultTableWidth';
 const source = '| a | b |\n| - | - |\n| 1 | 2 |\n\n<table><tr><td>raw</td></tr></table>\n\n- [ ] task\n\n```js\ncode\n```';
 const documentUri = { toString: () => 'file:///notes/tables.md' };
 const textTab = { input: new TabInputText(documentUri) };
@@ -42,6 +45,17 @@ function resetWindow() {
   window.statusBarItems = [];
   commands.registered.clear();
   commands.executed = [];
+  workspace.settings = {};
+  workspace.onDidChangeConfiguration.reset();
+}
+
+function changeSetting(id, value) {
+  workspace.settings[id] = value;
+  workspace.onDidChangeConfiguration.fire({ affectsConfiguration: (section) => section === id });
+}
+
+function countRefreshes() {
+  return commands.executed.filter((id) => id === 'markdown.preview.refresh').length;
 }
 
 suite('table width button', () => {
@@ -149,7 +163,7 @@ suite('table width toggling', () => {
     assert.strictEqual(render(), textWidthHtml);
     assert.strictEqual(button.text, text);
     assert.strictEqual(button.tooltip, tooltip);
-    assert.strictEqual(commands.executed.filter((id) => id === 'markdown.preview.refresh').length, 2);
+    assert.strictEqual(countRefreshes(), 2);
   });
 
   test('keeps the state for later renders', async () => {
@@ -168,5 +182,64 @@ suite('table width toggling', () => {
     const second = start();
     assert.strictEqual(second.button.text, 'Tables: Text width');
     assert.ok(!second.render().includes('full-width-tables'));
+  });
+});
+
+suite('default table width setting', () => {
+  setup(resetWindow);
+
+  test('is contributed with text width as the default', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+    const setting = manifest.contributes.configuration.properties[DEFAULT_WIDTH_SETTING];
+    assert.deepStrictEqual(setting.enum, ['text', 'full']);
+    assert.strictEqual(setting.default, 'text');
+  });
+
+  test('"full" starts at full width', () => {
+    workspace.settings[DEFAULT_WIDTH_SETTING] = 'full';
+    const { button, render } = start();
+    assert.strictEqual(button.text, 'Tables: Full width');
+    assert.ok(render().includes('full-width-tables'));
+  });
+
+  test('the button overrides the default without changing the setting', async () => {
+    workspace.settings[DEFAULT_WIDTH_SETTING] = 'full';
+    const { button, render } = start();
+    await click(button);
+    assert.strictEqual(button.text, 'Tables: Text width');
+    assert.ok(!render().includes('full-width-tables'));
+    assert.strictEqual(workspace.settings[DEFAULT_WIDTH_SETTING], 'full');
+  });
+
+  test('changing the setting updates the button and refreshes previews', () => {
+    const { button, render } = start();
+    changeSetting(DEFAULT_WIDTH_SETTING, 'full');
+    assert.strictEqual(button.text, 'Tables: Full width');
+    assert.ok(render().includes('full-width-tables'));
+    assert.strictEqual(countRefreshes(), 1);
+  });
+
+  test('changing the setting replaces the width chosen with the button', async () => {
+    workspace.settings[DEFAULT_WIDTH_SETTING] = 'full';
+    const { button } = start();
+    await click(button);
+    await click(button);
+    changeSetting(DEFAULT_WIDTH_SETTING, 'text');
+    assert.strictEqual(button.text, 'Tables: Text width');
+  });
+
+  test('changing another setting keeps the width chosen with the button', async () => {
+    const { button } = start();
+    await click(button);
+    changeSetting('editor.fontSize', 14);
+    assert.strictEqual(button.text, 'Tables: Full width');
+    assert.strictEqual(countRefreshes(), 1);
+  });
+
+  test('stops following the setting when the extension is released', () => {
+    const { button, context } = start();
+    for (const resource of context.subscriptions) resource.dispose();
+    changeSetting(DEFAULT_WIDTH_SETTING, 'full');
+    assert.strictEqual(button.text, 'Tables: Text width');
   });
 });
