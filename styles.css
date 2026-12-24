@@ -1,11 +1,14 @@
 /* ================================================== */
 
 .vscode-body {
+  --preview-max-width: 838px;
+  --preview-min-width: 320px;
+  --preview-side-padding: 40px;
   box-sizing: border-box;
   margin: 0 auto;
-  max-width: 838px;
-  min-width: 320px;
-  padding: 20px 40px;
+  max-width: var(--preview-max-width);
+  min-width: var(--preview-min-width);
+  padding: 20px var(--preview-side-padding);
 }
 
 /* ================================================== */
@@ -24,6 +27,41 @@
 .vscode-body td {
   vertical-align: top;
 }
+
+/* full-width tables: extension.js renders .full-width-tables while the toggle is on */
+
+/* Makes 100cqw the pane width inside the page padding, without the scrollbar that 100vw includes. */
+html:has(.full-width-tables) {
+  container-type: inline-size;
+}
+
+.markdown-body:has(.full-width-tables) {
+  --text-width: calc(clamp(var(--preview-min-width), 100cqw, var(--preview-max-width)) - 2 * var(--preview-side-padding));
+  --table-max-shift: round(down, max(0px, 100cqw - 2 * var(--preview-side-padding) - var(--text-width)) / 2, 1px);
+  --table-max-width: calc(var(--text-width) + 2 * var(--table-max-shift));
+}
+
+/* In a translation, 100% is the table's own width: tables within the text width do not move. */
+.markdown-body:has(.full-width-tables) > table:not(.frontmatter) {
+  max-width: var(--table-max-width);
+  translate: round(to-zero, clamp(-1 * var(--table-max-shift), (var(--text-width) - 100%) / 2, 0px), 1px);
+}
+
+/* Right-anchored tables grow to the left, so they shift the other way. */
+.markdown-body:has(.full-width-tables):dir(rtl) > table:not(.frontmatter),
+.markdown-body:has(.full-width-tables) > table[align="right" i]:not(.frontmatter) {
+  translate: round(to-zero, max(0px, (100% - var(--text-width)) / 2, 100% - var(--text-width) - var(--table-max-shift)), 1px);
+}
+
+/* Tables whose author set a width other than 100% keep that width. */
+.markdown-body:has(.full-width-tables) > table:not(
+  .frontmatter,
+  [width]:not([width="100%"]),
+  [style*="width"]:not([style*="width:100%"], [style*="width: 100%"])
+) {
+  min-width: calc-size(max-content, min(size, var(--table-max-width)));
+}
+
 /* ================================================== */
 
 /* blockquotes */
