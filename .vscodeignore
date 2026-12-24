@@ -12,6 +12,8 @@ vsc-extension-quickstart.md
 eslint.config.js
 images/
 
+.workspace-state/
+workspace.yaml
 specs/
 queues/
 docs/
