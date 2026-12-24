@@ -97,7 +97,6 @@
 // a fraction of the page height. Tables change that height, so put the same content back at the top.
 (function () {
   const BLOCKS = ".markdown-body :is(h1, h2, h3, h4, h5, h6, p, li, pre, tr, dt, dd, summary, img, hr)";
-  const SAVE_DELAY_MILLISECONDS = 100;
   const SETTLE_MILLISECONDS = 200;
 
   const settings = document.getElementById("vscode-markdown-preview-data")?.dataset.settings;
@@ -111,7 +110,6 @@
 
   let isSettling = true;
   let isRestoring = isReload;
-  let saveTimer;
 
   function isFullWidth() {
     return document.querySelector(".full-width-tables") !== null;
@@ -159,14 +157,11 @@
     savePosition();
   }
 
-  function savePositionSoon() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(savePosition, SAVE_DELAY_MILLISECONDS);
-  }
-
+  // The refreshed page reads the position before VS Code removes this one, so saving it later or
+  // when this page unloads would be too late.
   function handleLayoutChange() {
     if (isSettling) restorePosition();
-    else savePositionSoon();
+    else savePosition();
   }
 
   function finishSettling() {
