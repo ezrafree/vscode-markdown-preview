@@ -19,6 +19,7 @@ This VS Code extension adjusts the styles of the markdown preview.
 - Adds copy buttons to fenced code blocks.
 - Adds margin and padding to blockquotes.
 - Adds borders to tables.
+- Adds a status bar button that switches wide tables between the text width and the full width of the preview.
 - Sets a max-width for easier reading.
 - Renders task list checkboxes (`- [ ]` and `- [x]`). Clicking one updates the markdown file in the editor (the file is not saved).
 
