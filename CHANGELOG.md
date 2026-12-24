@@ -4,11 +4,11 @@
 
 All notable changes to the "markdown-preview" extension will be documented in this file.
 
-## [Unreleased]
+## [1.3.0]
 
 - Add a status bar button that switches wide tables between the text width and the full width of the preview
 - Add a `markdown-preview.defaultTableWidth` setting for the width tables start with in each window
-- Update development dependencies (eslint, globals, markdown-it, typescript, @types/node, @types/vscode)
+- Update development dependencies (eslint, globals, markdown-it, typescript, @types/node)
 
 ## [1.2.1]
 
