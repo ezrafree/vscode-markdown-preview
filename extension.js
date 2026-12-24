@@ -175,7 +175,6 @@ function activate(context) {
       md.renderer.rules.task_list_checkbox = (tokens, idx, _options, env) =>
         renderCheckbox(tokens[idx], env, toggleBase, md.utils.escapeHtml);
 
-      // Appended last so the preview's DOM diff keeps the existing elements in place.
       const defaultRender = md.renderer.render;
       md.renderer.render = function (...args) {
         const html = defaultRender.apply(this, args);
