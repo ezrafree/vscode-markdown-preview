@@ -53,13 +53,14 @@ html:has(.full-width-tables) {
   translate: round(to-zero, max(0px, (100% - var(--text-width)) / 2, 100% - var(--text-width) - var(--table-max-shift)), 1px);
 }
 
-/* Tables whose author set a width other than 100% keep that width. */
+/* Tables whose author set a width other than 100% keep that width.
+   preview.js sets --content-size on tables with percentage column widths. */
 .markdown-body:has(.full-width-tables) > table:not(
   .frontmatter,
   [width]:not([width="100%"]),
   [style*="width"]:not([style*="width:100%"], [style*="width: 100%"])
 ) {
-  min-width: calc-size(max-content, min(size, var(--table-max-width)));
+  min-width: calc-size(max-content, min(var(--content-size, size), var(--table-max-width)));
 }
 
 /* ================================================== */
