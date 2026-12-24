@@ -92,3 +92,100 @@
   window.addEventListener("vscode.markdown.updateContent", updateContentSizes);
   document.addEventListener("load", updateContentSizes, true);
 })();
+
+// Switching the table width reloads the preview, and VS Code then restores the scroll position as
+// a fraction of the page height. Tables change that height, so put the same content back at the top.
+(function () {
+  const BLOCKS = ".markdown-body :is(h1, h2, h3, h4, h5, h6, p, li, pre, tr, dt, dd, summary, img, hr)";
+  const SAVE_DELAY_MILLISECONDS = 100;
+  const SETTLE_MILLISECONDS = 200;
+
+  const settings = document.getElementById("vscode-markdown-preview-data")?.dataset.settings;
+  const source = settings ? JSON.parse(settings).source : "";
+  const previewKey = `markdown-preview.scroll.preview:${new URLSearchParams(location.search).get("id")}`;
+  const documentKey = `markdown-preview.scroll.document:${source}`;
+  const lastInPreview = JSON.parse(sessionStorage.getItem(previewKey));
+  const isReload = lastInPreview?.source === source;
+  // A preview tab gets a new id each time it is shown again, so it can only be found by document.
+  const previous = isReload ? lastInPreview : JSON.parse(sessionStorage.getItem(documentKey));
+
+  let isSettling = true;
+  let isRestoring = isReload;
+  let saveTimer;
+
+  function isFullWidth() {
+    return document.querySelector(".full-width-tables") !== null;
+  }
+
+  function findTopBlock(blocks) {
+    let topBlock = -1;
+    for (let i = 0; i < blocks.length; i++) {
+      const { top, bottom, height } = blocks[i].getBoundingClientRect();
+      if (!height || bottom <= 0) continue;
+      if (top <= 0) topBlock = i;
+      else return topBlock < 0 ? i : topBlock;
+    }
+    return topBlock;
+  }
+
+  function savePosition() {
+    const blocks = document.querySelectorAll(BLOCKS);
+    const block = findTopBlock(blocks);
+    if (block < 0) return;
+
+    const { top, height } = blocks[block].getBoundingClientRect();
+    const position = JSON.stringify({
+      source,
+      fullWidth: isFullWidth(),
+      block,
+      gapAbove: Math.max(top, 0),
+      hiddenFraction: Math.max(-top, 0) / height,
+      scrollX,
+      pageFraction: scrollY / document.body.clientHeight,
+    });
+    sessionStorage.setItem(previewKey, position);
+    sessionStorage.setItem(documentKey, position);
+  }
+
+  function restorePosition() {
+    if (!previous || previous.fullWidth === isFullWidth()) return;
+    // Without a known id, this is the same preview only if VS Code restored the position we saved.
+    isRestoring = isRestoring || Math.abs(scrollY - previous.pageFraction * document.body.clientHeight) <= 1;
+    const block = document.querySelectorAll(BLOCKS)[previous.block];
+    if (!isRestoring || !block) return;
+
+    const { top, height } = block.getBoundingClientRect();
+    scrollTo(previous.scrollX, scrollY + top + previous.hiddenFraction * height - previous.gapAbove);
+    savePosition();
+  }
+
+  function savePositionSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(savePosition, SAVE_DELAY_MILLISECONDS);
+  }
+
+  function handleLayoutChange() {
+    if (isSettling) restorePosition();
+    else savePositionSoon();
+  }
+
+  function finishSettling() {
+    if (!isSettling) return;
+    isSettling = false;
+    savePosition();
+  }
+
+  for (const input of ["wheel", "pointerdown", "keydown"]) {
+    window.addEventListener(input, finishSettling, { capture: true, passive: true });
+  }
+  window.addEventListener("scroll", handleLayoutChange);
+  window.addEventListener("resize", handleLayoutChange);
+  window.addEventListener("vscode.markdown.updateContent", handleLayoutChange);
+  window.addEventListener("load", () => {
+    handleLayoutChange();
+    setTimeout(() => {
+      handleLayoutChange();
+      finishSettling();
+    }, SETTLE_MILLISECONDS);
+  });
+})();
